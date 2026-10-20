@@ -7,8 +7,9 @@
 #
 # ============================================================
 
-# OpenAI API Key (for MCP Inspector's AI analysis)
-OPENAI_API_KEY=sk-proj-your-openai-key-here
+# Your own Fireworks API key (for MCP Inspector's AI analysis)
+# Get one at https://fireworks.ai/account/api-keys
+FIREWORKS_API_KEY=fw_your-fireworks-key-here
 
 # GitHub Personal Access Token (for GitHub MCP Server)
 GITHUB_PERSONAL_ACCESS_TOKEN=github_pat_your-token-here

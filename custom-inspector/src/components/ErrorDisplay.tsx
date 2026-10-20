@@ -28,6 +28,7 @@ interface ParsedError {
 // error string and are handled by categorize() below.
 const ERROR_TYPE_CATEGORY: Record<string, ErrorCategory> = {
   OAUTH_REQUIRED: 'auth',
+  OAUTH_TOKEN_REJECTED: 'auth',
   AUTH_INVALID_TOKEN: 'auth',
   AUTH_FORBIDDEN: 'auth',
   CONNECTION_TIMEOUT: 'timeout',

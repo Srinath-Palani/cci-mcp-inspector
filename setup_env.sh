@@ -61,7 +61,8 @@ echo ""
 echo "📍 Location: $ENV_FILE"
 echo ""
 echo "🔐 Required tokens:"
-echo "   • OPENAI_API_KEY          - For AI analysis"
+echo "   • FIREWORKS_API_KEY       - Your Fireworks API key, for AI analysis"
+echo "                               (https://fireworks.ai/account/api-keys)"
 echo "   • GITHUB_PERSONAL_ACCESS_TOKEN - For GitHub MCP server"
 echo ""
 echo "🔐 Optional tokens (if using these services):"
@@ -98,9 +99,9 @@ echo "============================================================"
 echo ""
 
 # Check if tokens have been updated from placeholders
-if grep -q "your-openai-key-here" "$ENV_FILE" 2>/dev/null; then
-    echo "⚠️  WARNING: OpenAI key still has placeholder value!"
-    echo "   Update it with your actual key from: https://platform.openai.com/api-keys"
+if grep -q "your-fireworks-key-here" "$ENV_FILE" 2>/dev/null; then
+    echo "⚠️  WARNING: FIREWORKS_API_KEY still has placeholder value!"
+    echo "   Update it with your Fireworks key from: https://fireworks.ai/account/api-keys"
 fi
 
 if grep -q "your-token-here" "$ENV_FILE" 2>/dev/null; then
@@ -110,7 +111,7 @@ fi
 
 echo ""
 echo "✅ Expected token formats:"
-echo "   • OpenAI:  sk-proj-xxxxx..."
+echo "   • Fireworks: fw_xxxxx..."
 echo "   • GitHub:  github_pat_xxxxx... or ghp_xxxxx..."
 echo "   • Notion:  secret_xxxxx..."
 echo "   • Linear:  lin_api_xxxxx..."

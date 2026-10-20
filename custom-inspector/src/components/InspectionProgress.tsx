@@ -1,8 +1,12 @@
 /**
- * Live inspection progress: phase checklist + progress bar + Disconnect.
+ * Live inspection progress: phase checklist + progress bar + Cancel + Disconnect.
  *
- * Shown while a job is running. Disconnect cancels the backend job (closing
- * the MCP session) and returns the UI to idle.
+ * Shown while a job is running.
+ *
+ * Cancel stops the backend job only — the MCP session and any OAuth tokens stay
+ * in place, so the user can re-run without re-authenticating. Disconnect also
+ * cancels the job and then tears down the browser session (the rarer action —
+ * kept on the right as the "leave everything" escape hatch).
  */
 
 import type { JobStatus } from '../utils/apiClient.js'
@@ -19,31 +23,50 @@ const PHASES: Array<{ key: string; label: string }> = [
 interface InspectionProgressProps {
   status: JobStatus | null
   onDisconnect: () => void
+  /**
+   * Cancel the running inspection job but keep the connection. Optional so a
+   * caller that wants only Disconnect does not have to wire a separate handler.
+   */
+  onCancel?: () => void
   isCancelling?: boolean
 }
 
-export function InspectionProgress({ status, onDisconnect, isCancelling }: InspectionProgressProps) {
+export function InspectionProgress({ status, onDisconnect, onCancel, isCancelling }: InspectionProgressProps) {
   const currentPhase = status?.current_phase ?? 'pending'
   const progress = status?.progress ?? 0
   const currentIndex = PHASES.findIndex((p) => p.key === currentPhase)
 
   return (
     <div className="p-3 bg-blue-50 border border-blue-200 rounded space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-xs font-medium text-blue-900">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-block w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0" />
+          <span className="text-xs font-medium text-blue-900 truncate">
             Connected — {status?.phase_label ?? 'Starting inspection…'}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onDisconnect}
-          disabled={isCancelling}
-          className="px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
-        >
-          {isCancelling ? 'Disconnecting…' : 'Disconnect'}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isCancelling}
+              title="Stop this inspection — the connection and any tokens stay in place"
+              className="px-3 py-1.5 bg-white text-red-700 border border-red-200 text-xs font-medium rounded hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isCancelling ? 'Cancelling…' : 'Cancel inspection'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onDisconnect}
+            disabled={isCancelling}
+            title="Cancel the inspection and close the MCP session"
+            className="px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+          >
+            {isCancelling ? 'Disconnecting…' : 'Disconnect'}
+          </button>
+        </div>
       </div>
 
       {/* Progress bar */}

@@ -11,6 +11,7 @@ Run this after installation to ensure everything is working:
     python test_installation.py
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -95,7 +96,7 @@ def test_configuration():
     env_file = project_root / ".env"
     if not env_file.exists():
         print("  ⚠️  .env file not found")
-        print("     Create one from .env.example and add your OpenAI API key")
+        print("     Create one from .env.template and add your Fireworks API key")
         has_env = False
     else:
         print("  ✅ .env file exists")
@@ -104,11 +105,11 @@ def test_configuration():
         # Check if API key is set
         with open(env_file) as f:
             content = f.read()
-            if "OPENAI_API_KEY=sk-" in content and "your-" not in content:
-                print("  ✅ OpenAI API key appears to be set")
+            if re.search(r"^FIREWORKS_API_KEY=fw_", content, re.M) and "your-" not in content:
+                print("  ✅ Fireworks API key appears to be set")
             else:
-                print("  ⚠️  OpenAI API key not set or uses placeholder")
-                print("     Update .env with your actual API key")
+                print("  ⚠️  FIREWORKS_API_KEY not set or uses placeholder")
+                print("     Update .env with your Fireworks API key")
     
     # Check example_servers.json
     servers_file = project_root / "examples" / "example_servers.json"
@@ -233,7 +234,7 @@ def main():
     if passed == total:
         print("🎉 All tests passed! You're ready to use MCP Server Inspector.")
         print("\nNext steps:")
-        print("  1. Ensure your OpenAI API key is set in .env")
+        print("  1. Ensure your FIREWORKS_API_KEY is set in .env")
         print("  2. Run: python src/workflows/mcp_inspector_workflow.py")
         print("  3. Check: reports/ directory for results")
         print("\nSee QUICKSTART.md for more information.\n")

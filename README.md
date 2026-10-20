@@ -62,11 +62,16 @@ source .venv/bin/activate            # prompt shows (.venv)
 pip install -r requirements.txt
 ```
 
-Create a `.env` for the LLM analysis step (copy `.env.template`, fill it in):
+Create a `.env` for the LLM analysis step and put **your own** Fireworks API key in it
+(get one at https://fireworks.ai/account/api-keys). `.env` is gitignored — never commit it.
 
 ```bash
-OPENAI_API_KEY=sk-proj-<your-key>
+cp .env.template .env
+# then edit .env:
+FIREWORKS_API_KEY=fw_<your-fireworks-key>
 ```
+
+All LLM calls go to Fireworks; the endpoint is fixed in code and OpenAI keys are never used.
 
 > **Run backend commands from the repo root, not from `custom-inspector/`.**
 > `custom-inspector/` is the React frontend — it has no Python venv and no

@@ -82,6 +82,12 @@ def build_final_report(
 
     report_dict = report.model_dump()
 
+    # Top-level identification: a downloaded report file must say which server
+    # it belongs to without digging into metadata. Mirrors metadata.server_input
+    # (whichever locator was given; the other stays null).
+    report_dict["input_endpoint_url"] = discovery_result.get("endpoint_url")
+    report_dict["input_repository_url"] = discovery_result.get("repository")
+
     # Merge inputSchema from raw discovery back into each tool so the frontend
     # can render the full parameter schema (MCPTool.parameters only has parsed fields).
     # Annotations and outputSchema are merged the same way — the analyzed MCPTool

@@ -231,6 +231,25 @@ export function McpServers() {
     setIsRunningInspection(false)
   }, [disconnect])
 
+  // Cancel just the running inspection, leaving any browser connection (and its
+  // tokens) intact. Distinct from Disconnect: stopping the report is what the
+  // user wants when the server is slow or hung — losing the connection and its
+  // OAuth token on top of that would force a full re-auth for the retry.
+  const handleCancelInspection = useCallback(async () => {
+    if (!activeJobId.current) return
+    setIsCancelling(true)
+    try {
+      await cancelInspection(activeJobId.current)
+    } finally {
+      activeJobId.current = null
+      setIsCancelling(false)
+      setJobStatus(null)
+      setIsRunningInspection(false)
+      setInspectionError('Inspection cancelled')
+      setInspectionErrorDetails(null)
+    }
+  }, [])
+
   // Handle clear storage
   const handleClearStorage = () => {
     clearStorage()
@@ -604,11 +623,13 @@ export function McpServers() {
               out of the console, which is what makes a failed Connect diagnosable */}
           {isActive && <ConnectionLog log={connectionLog} />}
 
-          {/* Live inspection progress with Disconnect (cancel) */}
+          {/* Live inspection progress with per-inspection Cancel (keeps the
+              connection and tokens) and Disconnect (tears down the session) */}
           {isRunningInspection && (
             <InspectionProgress
               status={jobStatus}
               onDisconnect={handleDisconnect}
+              onCancel={handleCancelInspection}
               isCancelling={isCancelling}
             />
           )}

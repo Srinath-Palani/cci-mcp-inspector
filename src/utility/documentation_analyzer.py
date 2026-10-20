@@ -16,6 +16,8 @@ from urllib.parse import urlparse
 from openai import OpenAI
 from dotenv import load_dotenv
 
+from src.utility.utils import FIREWORKS_BASE_URL, get_fireworks_api_key, get_fireworks_model
+
 
 class DocumentationAnalyzer:
     """
@@ -36,18 +38,19 @@ class DocumentationAnalyzer:
             load_dotenv(env_file, override=True)
         else:
             load_dotenv(override=True)
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = get_fireworks_api_key()
         if api_key:
             # Bound the request explicitly: the client default is 600 s with
             # retries, which alone exceeds the whole inspection budget.
             self.client = OpenAI(
                 api_key=api_key,
+                base_url=FIREWORKS_BASE_URL,
                 timeout=self.LLM_TIMEOUT_SECONDS,
                 max_retries=self.LLM_MAX_RETRIES,
             )
         else:
             self.client = None
-            print("⚠️  OpenAI API key not found - LLM analysis will be skipped")
+            print("⚠️  FIREWORKS_API_KEY not found - LLM analysis will be skipped")
     
     async def analyze_server_documentation(
         self,
@@ -728,12 +731,12 @@ If no transport protocol is mentioned, return null for transport_protocol and []
 If no TLS information is mentioned, return null for all tls_info fields.
 """
             
-            # The OpenAI client here is the synchronous one, so this call must be
+            # The OpenAI SDK client here is the synchronous one, so this call must be
             # offloaded — inline it would block the event loop for as long as the
             # request takes (see LLM_TIMEOUT_SECONDS on the client below).
             response = await asyncio.to_thread(
                 self.client.chat.completions.create,
-                model="gpt-4o-mini",  # Fast and cost-effective
+                model=get_fireworks_model(),
                 messages=[
                     {
                         "role": "system",

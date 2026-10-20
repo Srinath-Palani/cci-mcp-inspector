@@ -63,7 +63,7 @@ async def mcp_analysis_agent(discovery_data: Dict[str, Any]) -> Dict[str, Any]:
         user_prompt = _build_analysis_prompt(server_name, tools_raw, resources_raw, prompts_raw)
         
         # Initialize LLM
-        llm = utils.get_openai_llm(model="gpt-4o", temperature=0.3)
+        llm = utils.get_fireworks_llm(temperature=0.3)
         
         print("🤖 Invoking LLM for analysis...\n")
         

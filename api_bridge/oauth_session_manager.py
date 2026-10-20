@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -81,6 +82,80 @@ async def _fetch_json(client: httpx.AsyncClient, url: str) -> Optional[Dict[str,
     return None
 
 
+def _parse_www_authenticate(header: str) -> Dict[str, str]:
+    """Parse `Bearer k1="v1", k2="v2"` into a dict (scheme word dropped)."""
+    params: Dict[str, str] = {}
+    if not header:
+        return params
+    # Drop the leading auth scheme ("Bearer ", "OAuth2 ", …).
+    rest = header.split(" ", 1)[1] if " " in header else header
+    for match in re.finditer(r'([A-Za-z_][A-Za-z0-9_\-]*)\s*=\s*"([^"]*)"', rest):
+        params[match.group(1).lower()] = match.group(2)
+    return params
+
+
+async def _authorization_server_from_challenge(
+    client: httpx.AsyncClient, endpoint_url: str
+) -> Optional[str]:
+    """
+    Recover the authorization server from the resource's own 401 challenge.
+
+    RFC 9728 servers advertise `resource_metadata`; others put the AS location
+    directly in WWW-Authenticate as `authorization_uri` (older MCP drafts) or an
+    `as`/`issuer` parameter. Returns a metadata-document URL or AS origin, or
+    None when the challenge says nothing usable.
+    """
+    for method in ("POST", "GET"):
+        try:
+            if method == "POST":
+                resp = await client.post(
+                    endpoint_url,
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {
+                            "protocolVersion": "2025-06-18",
+                            "capabilities": {},
+                            "clientInfo": {"name": DEFAULT_CLIENT_NAME, "version": "1.0"},
+                        },
+                    },
+                    headers={
+                        "Content-Type": "application/json",
+                        "Accept": "application/json, text/event-stream",
+                    },
+                    timeout=10.0,
+                )
+            else:
+                resp = await client.get(
+                    endpoint_url,
+                    headers={"Accept": "application/json, text/event-stream"},
+                    timeout=10.0,
+                )
+        except Exception:
+            continue
+
+        if resp.status_code not in (401, 403):
+            continue
+        params = _parse_www_authenticate(resp.headers.get("WWW-Authenticate", ""))
+
+        # resource_metadata points at a fetchable RFC 9728 document; using it
+        # keeps authorization_servers discovery intact for the hinted origin.
+        resource_metadata_url = params.get("resource_metadata")
+        if resource_metadata_url:
+            doc = await _fetch_json(client, resource_metadata_url)
+            servers = (doc or {}).get("authorization_servers") or []
+            if servers:
+                return servers[0]
+            if doc:
+                continue
+
+        for key in ("authorization_uri", "as", "issuer", "authorization_server"):
+            if params.get(key):
+                return params[key]
+    return None
+
+
 async def discover_authorization_server(endpoint_url: str) -> Dict[str, Any]:
     """
     Discover OAuth endpoints for an MCP server.
@@ -100,7 +175,10 @@ async def discover_authorization_server(endpoint_url: str) -> Dict[str, Any]:
     origin = f"{parsed.scheme}://{parsed.netloc}"
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
-        # RFC 9728 — protected resource metadata (path-aware then origin-wide)
+        # RFC 9728 — protected resource metadata (path-aware then origin-wide).
+        # If the AS path was not discovered this way, it is recovered from the
+        # 401 challenge below — some servers (Workday-backed among them) only
+        # advertise their authorization server in WWW-Authenticate.
         resource_metadata = None
         path = parsed.path.rstrip("/")
         candidates = []
@@ -118,6 +196,15 @@ async def discover_authorization_server(endpoint_url: str) -> Dict[str, Any]:
         if resource_metadata:
             auth_server_origins = resource_metadata.get("authorization_servers") or []
             resource_indicator = resource_metadata.get("resource")
+
+        if not auth_server_origins:
+            # The resource metadata did not name an AS (or is absent entirely).
+            # Ask the resource itself: a 401 WWW-Authenticate carrying an
+            # authorization_uri / resource_metadata / as= parameter points at the
+            # real authorization server.
+            hinted = await _authorization_server_from_challenge(client, endpoint_url)
+            if hinted:
+                auth_server_origins = [hinted]
 
         # Fall back to the MCP origin as its own authorization server
         if not auth_server_origins:

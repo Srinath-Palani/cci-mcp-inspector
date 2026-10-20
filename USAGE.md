@@ -22,7 +22,7 @@ Before you begin, ensure you have:
 
 - ✅ **Python 3.11 or higher** (check with `python --version`)
 - ✅ **Node.js 18 or higher** (for MCP servers that use npm packages)
-- ✅ **OpenAI API key** (for AI-powered analysis)
+- ✅ **Fireworks API key** (for AI-powered analysis — https://fireworks.ai/account/api-keys)
 - ✅ **Git** (for cloning the repository)
 
 ---
@@ -61,7 +61,7 @@ pip install -r requirements.txt
 - `langchain==0.3.27` - LangChain framework
 - `langgraph==0.6.11` - LangGraph for workflow orchestration
 - `langchain-mcp-adapters==0.1.10` - MCP protocol adapters
-- `langchain-openai==0.3.35` - OpenAI integration
+- `langchain-openai==0.3.35` - OpenAI-compatible client (used against Fireworks)
 - `langchain-community==0.3.31` - Community integrations
 - `python-dotenv==1.1.1` - Environment variable management
 - `pydantic==2.10.6` - Data validation
@@ -101,8 +101,9 @@ type nul > .env  # Windows
 Edit the `.env` file and add your credentials:
 
 ```bash
-# Required: OpenAI API Key (for AI analysis)
-OPENAI_API_KEY=sk-proj-your-openai-key-here
+# Required: your own Fireworks API key (for AI analysis)
+# Get one at https://fireworks.ai/account/api-keys
+FIREWORKS_API_KEY=fw_your-fireworks-key-here
 
 # Optional: Server-specific tokens (if inspecting those servers)
 GITHUB_PERSONAL_ACCESS_TOKEN=github_pat_your-token-here
@@ -117,14 +118,14 @@ AUTH0_TOKEN_URL=https://your-tenant.auth0.com/oauth/token
 
 **Important Notes:**
 - The `.env` file is in `.gitignore` and will NOT be committed to git
-- Only `OPENAI_API_KEY` is required for basic usage
+- Only `FIREWORKS_API_KEY` is required for basic usage (all LLM calls go to Fireworks; OpenAI keys are never used)
 - Add other tokens only if you plan to inspect those specific servers
 
 ### Step 3: Verify Environment
 
 ```bash
 # Check that .env file is loaded
-python -c "from dotenv import load_dotenv; load_dotenv(); import os; print('OPENAI_API_KEY:', 'SET' if os.getenv('OPENAI_API_KEY') else 'NOT SET')"
+python -c "from dotenv import load_dotenv; load_dotenv(); import os; print('FIREWORKS_API_KEY:', 'SET' if os.getenv('FIREWORKS_API_KEY') else 'NOT SET')"
 ```
 
 ---
@@ -493,7 +494,7 @@ source .venv/bin/activate  # macOS/Linux
 pip install -r requirements.txt
 ```
 
-### Issue: "OPENAI_API_KEY not found"
+### Issue: "FIREWORKS_API_KEY not found"
 
 **Solution:**
 ```bash
@@ -506,7 +507,7 @@ cat .env  # macOS/Linux
 type .env  # Windows
 
 # Should contain:
-# OPENAI_API_KEY=sk-proj-your-key-here
+# FIREWORKS_API_KEY=fw_your-fireworks-key-here
 ```
 
 ### Issue: "No servers configured" or "Failed to load server configuration"
@@ -626,7 +627,7 @@ python generate_mcp_config_from_oauth.py <absolute_path of the mcp-oauth-tokens.
 - [ ] Repository cloned
 - [ ] Virtual environment created and activated
 - [ ] Dependencies installed (`pip install -r requirements.txt`)
-- [ ] `.env` file created with `OPENAI_API_KEY`
+- [ ] `.env` file created with `FIREWORKS_API_KEY`
 - [ ] Server configuration file ready (`examples/example_servers.json`)
 - [ ] First inspection run successfully
 

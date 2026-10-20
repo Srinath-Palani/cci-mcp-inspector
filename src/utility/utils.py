@@ -14,6 +14,22 @@ from typing import Tuple, Optional, Dict, Any, List
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 
+# All LLM traffic goes to Fireworks' OpenAI-compatible endpoint. The base URL is
+# passed explicitly so OPENAI_BASE_URL / OPENAI_API_KEY in the environment are
+# never consulted — the Inspector cannot fall back to api.openai.com.
+FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"
+DEFAULT_FIREWORKS_MODEL = "accounts/fireworks/models/glm-5p3"
+
+
+def get_fireworks_api_key() -> Optional[str]:
+    """Return FIREWORKS_API_KEY from the environment, or None if unset."""
+    return os.getenv("FIREWORKS_API_KEY") or None
+
+
+def get_fireworks_model() -> str:
+    """Return the Fireworks model id (FIREWORKS_MODEL overrides the default)."""
+    return os.getenv("FIREWORKS_MODEL") or DEFAULT_FIREWORKS_MODEL
+
 
 class Utils:
     """Common utility functions for MCP Inspector."""
@@ -39,14 +55,14 @@ class Utils:
         """Get the project root directory."""
         return Path(__file__).resolve().parent.parent.parent
 
-    def get_openai_api_key(self) -> str:
-        """Get OpenAI API key from environment."""
-        api_key = os.getenv("OPENAI_API_KEY")
+    def get_fireworks_api_key(self) -> str:
+        """Get Fireworks API key from environment."""
+        api_key = get_fireworks_api_key()
         if not api_key:
-            raise ValueError("OPENAI_API_KEY not found in environment variables")
+            raise ValueError("FIREWORKS_API_KEY not found in environment variables")
         return api_key
 
-    def get_llm(self, provider: str = "openai", model: str = "gpt-4o", temperature: float = 0) -> str:
+    def get_llm(self, provider: str = "fireworks", model: str = DEFAULT_FIREWORKS_MODEL, temperature: float = 0) -> str:
         """
         Get LLM model identifier.
         
@@ -62,27 +78,29 @@ class Utils:
         print(f"🤖 LLM Model: {llm_model}")
         return llm_model
 
-    # Per-request timeout and retry cap for LLM calls. The OpenAI client defaults
+    # Per-request timeout and retry cap for LLM calls. The OpenAI SDK defaults
     # to a 600 s request timeout with retries on top — one stalled analysis call
     # would therefore outlive the entire 300 s inspection budget and the job would
     # die blaming the MCP handshake instead of the LLM phase.
     LLM_REQUEST_TIMEOUT_SECONDS = 60.0
     LLM_MAX_RETRIES = 2
 
-    def get_openai_llm(self, model: str = "gpt-4o", temperature: float = 0) -> ChatOpenAI:
+    def get_fireworks_llm(self, temperature: float = 0) -> ChatOpenAI:
         """
-        Get ChatOpenAI instance.
+        Get a ChatOpenAI instance bound to the Fireworks endpoint.
 
         Args:
-            model: Model name
             temperature: Temperature setting
 
         Returns:
             ChatOpenAI instance
         """
         self.load_env()
+        model = get_fireworks_model()
         llm = ChatOpenAI(
             model=model,
+            base_url=FIREWORKS_BASE_URL,
+            api_key=self.get_fireworks_api_key(),
             temperature=temperature,
             timeout=self.LLM_REQUEST_TIMEOUT_SECONDS,
             max_retries=self.LLM_MAX_RETRIES,

@@ -741,6 +741,10 @@ export async function downloadBatchServerReport(
 /**
  * Download a report from the server in the specified format
  * Uses the server-generated reports (more comprehensive than client-side generation)
+ *
+ * The saved filename follows the same per-server shape the multi-server queue
+ * uses (`{serverName}_{stem}.{ext}`) so a single-server download and a batch
+ * row download for the same server land in the same folder with the same name.
  */
 export async function downloadServerReport(
   serverName: string,
@@ -763,8 +767,11 @@ export async function downloadServerReport(
     a.href = url
     // Extension must be the real one: "capabilities_csv" is a CSV, and "markdown"
     // is a .md — using the format key verbatim would save files the OS cannot open.
-    const stem = format === 'capabilities_csv' ? 'capabilities' : 'report'
-    a.download = `mcp_inspection_${stem}_${serverName}_${Date.now()}.${REPORT_FILE_EXT[format]}`
+    const stem = format === 'capabilities_csv' ? 'capabilities'
+      : format === 'attributes_csv' ? 'attributes'
+      : format === 'csv' ? 'checklist'
+      : format
+    a.download = `${serverName}_${stem}.${REPORT_FILE_EXT[format]}`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)

@@ -95,7 +95,16 @@ export function MultiServerRun({
   const targets = rowsToTargets(rows, kind)
   const incomplete = incompleteAuthRows(rows)
   const missingName = missingNameRows(rows)
-  const isRunning = status?.state === 'running'
+  // Safety net: even if the backend's group state lags (a stale poll, an
+  // aggregate that never fired), the run is over once every job has settled.
+  // Driving "Running…" off the raw group state alone is what left the button
+  // stuck after 5/5 rows had already finished.
+  const jobsForSettle = status?.jobs || []
+  const allJobsSettled =
+    jobsForSettle.length > 0 &&
+    jobsForSettle.every((j) => j.state === 'done' || j.state === 'error' || j.state === 'cancelled')
+  const runSettled = status?.state === 'done' || allJobsSettled
+  const isRunning = !runSettled && status?.state === 'running'
   const counts = status?.counts
 
   // Clear All Data: drop the whole run — rows, group, statuses and errors — and
@@ -127,7 +136,7 @@ export function MultiServerRun({
 
   useEffect(() => {
     if (!groupId) return
-    if (statusGroupId === groupId && statusState === 'done') return
+    if (statusGroupId === groupId && (statusState === 'done' || allJobsSettled)) return
 
     let cancelled = false
     const poll = async () => {
@@ -147,7 +156,7 @@ export function MultiServerRun({
       cancelled = true
       clearInterval(timer)
     }
-  }, [groupId, statusGroupId, statusState])
+  }, [groupId, statusGroupId, statusState, allJobsSettled])
 
   const handleStart = useCallback(async () => {
     setStartError(null)
@@ -236,6 +245,27 @@ export function MultiServerRun({
     }
   }, [groupId])
 
+  // A row and its job are the same server when the endpoint matches, or the
+  // user-entered name matches the name the job was registered under.
+  const rowMatchesJob = useCallback((row: TargetRow, job: JobStatus): boolean => {
+    const target = row.target.trim()
+    if (target && (job.target === target || job.target?.startsWith(target))) return true
+    const name = row.name.trim()
+    return name.length > 0 && name === job.server_name
+  }, [])
+
+  // Drop the finished (done) servers from the entry list. Their reports stay
+  // downloadable from the queue table; only the input rows are cleared, so a
+  // following run re-inspects exactly the rows that remain (the failed ones).
+  const handleRemoveCompleted = useCallback(() => {
+    const doneJobs = (status?.jobs || []).filter((j) => j.state === 'done')
+    if (doneJobs.length === 0) return
+    setRows((prev) => {
+      const next = prev.filter((row) => !doneJobs.some((j) => rowMatchesJob(row, j)))
+      return next.length > 0 ? next : [makeRow()]
+    })
+  }, [status?.jobs, rowMatchesJob])
+
   // Re-run one failed/cancelled row. The backend marks it queued and rebuilds
   // the aggregate when it settles; flipping the local group state back to
   // "running" re-arms the poll, which picks the new row state up on its own.
@@ -274,7 +304,7 @@ export function MultiServerRun({
   )
 
   const handleDownloadJob = useCallback(
-    async (job: JobStatus, format: 'csv' | 'attributes_csv' | 'capabilities_csv') => {
+    async (job: JobStatus, format: 'csv' | 'attributes_csv' | 'capabilities_csv' | 'json') => {
       if (!groupId || !job.server_name) return
       setDownloadError(null)
       try {
@@ -289,6 +319,8 @@ export function MultiServerRun({
   const jobs: JobStatus[] = status?.jobs || []
   const settled = (counts?.done || 0) + (counts?.error || 0) + (counts?.cancelled || 0)
   const total = status?.total || jobs.length
+  const doneCount = counts?.done || 0
+  const failedCount = (counts?.error || 0) + (counts?.cancelled || 0)
 
   return (
     <div className="space-y-3">
@@ -312,6 +344,11 @@ export function MultiServerRun({
         </label>
         <span className="text-xs text-gray-400">
           {targets.length} {targets.length === 1 ? 'server' : 'servers'} ready
+          {rows.filter((r) => r.skipped && r.target.trim()).length > 0 && (
+            <span>
+              {' '}· {rows.filter((r) => r.skipped && r.target.trim()).length} skipped
+            </span>
+          )}
           {missingName.length > 0 && (
             <span className="text-red-600">
               {' '}
@@ -326,15 +363,40 @@ export function MultiServerRun({
           )}
         </span>
 
+        {runSettled && doneCount > 0 && (
+          <button
+            type="button"
+            onClick={handleRemoveCompleted}
+            className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50"
+            title="Clear the finished servers from the list above — their reports stay downloadable below. What remains is exactly the rows a re-run would inspect."
+          >
+            Remove completed ({doneCount})
+          </button>
+        )}
+
         <button
           type="button"
           onClick={handleStart}
           disabled={isStarting || isRunning || targets.length === 0}
           className="ml-auto px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isStarting ? 'Starting…' : isRunning ? 'Running…' : `Inspect ${targets.length || ''} ${targets.length === 1 ? 'server' : 'servers'}`.trim()}
+          {isStarting
+            ? 'Starting…'
+            : isRunning
+              ? 'Running…'
+              : runSettled && failedCount > 0
+                ? `Run remaining (${targets.length})`
+                : `Inspect ${targets.length || ''} ${targets.length === 1 ? 'server' : 'servers'}`.trim()}
         </button>
       </div>
+
+      {runSettled && failedCount > 0 && (
+        <p className="text-xs text-gray-600">
+          {failedCount} {failedCount === 1 ? 'server' : 'servers'} didn't finish. Fix their auth
+          above (or Skip them), then <strong>Run remaining</strong> to re-inspect just those —
+          the completed ones are left out of the next run.
+        </p>
+      )}
 
       {incomplete.length > 0 && (
         <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">

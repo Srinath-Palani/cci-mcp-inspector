@@ -524,7 +524,7 @@ async def discover_auth(request: DiscoverAuthRequest):
         
         auth_discovery = AuthenticationDiscovery()
         result = await auth_discovery.discover_auth_requirements(
-            endpoint_url,
+            endpoint_url=endpoint_url,
             current_config=None
         )
         
@@ -903,7 +903,7 @@ async def _resolve_deferred_token_url(server_config: Dict[str, Any]) -> None:
     try:
         auth_discovery = AuthenticationDiscovery()
         discovery_result = await auth_discovery.discover_auth_requirements(
-            endpoint_url, current_config=None
+            endpoint_url=endpoint_url, current_config=None
         )
         token_url = (discovery_result.get("auth_config") or {}).get("token_url")
         if token_url:
@@ -1588,6 +1588,14 @@ async def batch_status(group_id: str):
             job_statuses.append(job.status_payload())
             counts[job.state] = counts.get(job.state, 0) + 1
 
+    # Safety net: if every job has settled but the group is still "running",
+    # the aggregation task that flips the state was lost (e.g. a cancelled
+    # runner task whose finally never fired). Settle here so pollers stop.
+    if group["state"] == "running" and (
+        counts.get("done", 0) + counts.get("error", 0) + counts.get("cancelled", 0)
+    ) == len(group["job_ids"]):
+        await _aggregate_batch_when_done(group_id)
+
     return {
         "group_id": group_id,
         "state": group["state"],
@@ -1825,7 +1833,8 @@ async def download_batch_server_report(group_id: str, server_name: str, format: 
 # Env vars the Inspector itself reads, with what each one is for. Anything else
 # found in .env / .env.template is reported too, as an untyped extra.
 _KNOWN_ENV_VARS = [
-    ("OPENAI_API_KEY", "LLM analysis phase (report narrative + attribute inference)", True),
+    ("FIREWORKS_API_KEY", "LLM analysis phase (report narrative + attribute inference) via Fireworks", True),
+    ("FIREWORKS_MODEL", "Fireworks model id override (default accounts/fireworks/models/glm-5p3)", False),
     ("GITHUB_PERSONAL_ACCESS_TOKEN", "GitHub API reads: repo metadata, README, env-var detection", False),
     ("MCP_PROXY_ALLOW_PRIVATE", "Let /mcp-proxy reach loopback/private addresses (off by default)", False),
     ("CCI_TOOLKIT_PATH", "Path to the CCI Research Toolkit repo used for HTTP capability discovery", False),
@@ -1948,7 +1957,7 @@ async def run_inspection_with_config(
     """
     from src.graph import single_server_graph, initial_inspection_state
 
-    # Load environment variables (including OPENAI_API_KEY from .env file)
+    # Load environment variables (including FIREWORKS_API_KEY from .env file)
     utils.load_env()
 
     print(f"DEBUG: run_inspection_with_config received server_config: {json.dumps(_redact_secrets(server_config), indent=2)}")
@@ -2169,12 +2178,14 @@ async def download_report(report_id: str, format: str):
 
     # The download name carries a real file extension: naming the capability list
     # "..._report.capabilities_csv" would leave the browser and the OS with no idea
-    # it is a CSV.
+    # it is a CSV. Stems match the multi-server per-server endpoint so a report
+    # for the same server saves under the same filename either way it is fetched.
     suffixes = {"markdown": "md", "capabilities_csv": "csv", "attributes_csv": "csv"}
     suffix = suffixes.get(format, format)
     stem = ("capabilities" if format == "capabilities_csv"
             else "attributes" if format == "attributes_csv"
-            else "report")
+            else "checklist" if format == "csv"
+            else format)
 
     return FileResponse(
         path=str(report_path),

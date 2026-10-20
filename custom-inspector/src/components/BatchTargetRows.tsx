@@ -36,6 +36,8 @@ export interface TargetRow {
    */
   oauthClientId: string
   oauthClientSecret: string
+  /** Skipped rows stay visible (greyed out) but are excluded from the run. */
+  skipped?: boolean
 }
 
 export function makeRow(target = ''): TargetRow {
@@ -50,13 +52,14 @@ export function makeRow(target = ''): TargetRow {
     connectState: 'idle',
     oauthClientId: '',
     oauthClientSecret: '',
+    skipped: false,
   }
 }
 
 /** Rows that have a target, in entry order, with each row's own credential attached. */
 export function rowsToTargets(rows: TargetRow[], kind: TargetKind): BatchTargetInput[] {
   return rows
-    .filter((row) => row.target.trim().length > 0)
+    .filter((row) => !row.skipped && row.target.trim().length > 0)
     .map((row) => {
       const target: BatchTargetInput = { target: row.target.trim(), kind }
       if (row.name.trim()) target.name = row.name.trim()
@@ -75,7 +78,7 @@ export function rowsToTargets(rows: TargetRow[], kind: TargetKind): BatchTargetI
 /** Rows whose selected auth mode has no usable value yet — surfaced before running. */
 export function incompleteAuthRows(rows: TargetRow[]): TargetRow[] {
   return rows.filter((row) => {
-    if (!row.target.trim()) return false
+    if (row.skipped || !row.target.trim()) return false
     if (row.authMode === 'bearer' || row.authMode === 'api_key') return !row.token.trim()
     if (row.authMode === 'oauth') return !row.oauthTokens?.access_token
     return false
@@ -84,7 +87,7 @@ export function incompleteAuthRows(rows: TargetRow[]): TargetRow[] {
 
 /** Rows that have a target but no name — the name is required for each server. */
 export function missingNameRows(rows: TargetRow[]): TargetRow[] {
-  return rows.filter((row) => row.target.trim().length > 0 && !row.name.trim())
+  return rows.filter((row) => !row.skipped && row.target.trim().length > 0 && !row.name.trim())
 }
 
 const authLabels: Record<AuthMode, string> = {
@@ -175,6 +178,19 @@ export function BatchTargetRows({ kind, rows, onChange, disabled }: BatchTargetR
       }
     },
     [update]
+  )
+
+  // The single-server page offers "Authenticate (backend proxy)" whenever a run
+  // needs OAuth — the row-level equivalent. It runs the exact same backend flow
+  // (runOAuthProxyFlow) but works from any auth mode: the user does not have to
+  // know to pick "OAuth" in the dropdown first, and the mode is set for them so
+  // rowsToTargets carries the token with this target.
+  const authenticateBackendProxy = useCallback(
+    async (row: TargetRow) => {
+      update(row.id, { authMode: 'oauth' })
+      await authorize({ ...row, authMode: 'oauth' })
+    },
+    [update, authorize]
   )
 
   /**
@@ -287,7 +303,12 @@ export function BatchTargetRows({ kind, rows, onChange, disabled }: BatchTargetR
   return (
     <div className="space-y-2 min-w-0">
       {rows.map((row, index) => (
-        <div key={row.id} className="border border-gray-200 rounded p-2 bg-white space-y-2 min-w-0">
+        <div
+          key={row.id}
+          className={`border rounded p-2 space-y-2 min-w-0 ${
+            row.skipped ? 'border-gray-200 bg-gray-50 opacity-60' : 'border-gray-200 bg-white'
+          }`}
+        >
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono text-gray-400 w-6 shrink-0">
               {isRemote ? 'R' : 'G'}
@@ -324,6 +345,23 @@ export function BatchTargetRows({ kind, rows, onChange, disabled }: BatchTargetR
               disabled={disabled}
               required
             />
+            <button
+              type="button"
+              onClick={() => update(row.id, { skipped: !row.skipped })}
+              className={`px-2 py-1 text-xs rounded shrink-0 ${
+                row.skipped
+                  ? 'border border-blue-200 text-blue-700 hover:bg-blue-50'
+                  : 'border border-gray-200 text-gray-500 hover:bg-gray-100'
+              }`}
+              title={
+                row.skipped
+                  ? 'Include this server in the run again'
+                  : 'Skip this server — it stays listed but is excluded from the run'
+              }
+              disabled={disabled}
+            >
+              {row.skipped ? 'Resume' : 'Skip'}
+            </button>
             <button
               type="button"
               onClick={() => removeRow(row.id)}
@@ -396,6 +434,22 @@ export function BatchTargetRows({ kind, rows, onChange, disabled }: BatchTargetR
                     disabled={disabled}
                     autoComplete="off"
                   />
+                )}
+
+                {/* Same action the single-server page offers: run OAuth through the
+                    Inspector backend (popup → backend token exchange → token held on
+                    this row). Hidden once the row already carries a token — the
+                    Re-authorize button inside the OAuth block covers that case. */}
+                {row.authMode !== 'oauth' && (
+                  <button
+                    type="button"
+                    onClick={() => authenticateBackendProxy(row)}
+                    disabled={disabled || !row.target.trim() || row.oauthState === 'running'}
+                    className="px-2.5 py-1 text-xs rounded bg-[#f4731c] text-white hover:bg-[#e0640f] disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    title="Complete this server's OAuth flow through the Inspector backend — for authorization servers that block browser CORS. The token is stored on this row and sent with its inspection."
+                  >
+                    {row.oauthState === 'running' ? 'Waiting for authorization…' : 'Authenticate (backend proxy)'}
+                  </button>
                 )}
 
                 {row.authMode === 'oauth' && (

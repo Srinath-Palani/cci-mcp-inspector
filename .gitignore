@@ -10,6 +10,9 @@ venv/
 .env.*
 !.env.template
 
+# Per-user local tool settings (may contain personal paths/permissions)
+.claude/settings.local.json
+
 # Node / frontend
 node_modules/
 custom-inspector/node_modules/

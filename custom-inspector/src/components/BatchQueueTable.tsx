@@ -57,9 +57,10 @@ interface BatchQueueTableProps {
   retryingIds?: ReadonlySet<string>
   /**
    * Download one finished server's own report files (attributes CSV /
-   * capabilities CSV) straight from its row. Absent → no per-row CSV buttons.
+   * capabilities CSV / raw JSON) straight from its row. Absent → no per-row
+   * download buttons.
    */
-  onDownloadJob?: (job: JobStatus, format: 'csv' | 'attributes_csv' | 'capabilities_csv') => void
+  onDownloadJob?: (job: JobStatus, format: 'csv' | 'attributes_csv' | 'capabilities_csv' | 'json') => void
 }
 
 export function BatchQueueTable({ jobs, selectedJobId, onSelect, onCancelJob, cancellingIds, onRetryJob, retryingIds, onDownloadJob }: BatchQueueTableProps) {
@@ -79,7 +80,7 @@ export function BatchQueueTable({ jobs, selectedJobId, onSelect, onCancelJob, ca
             <th className="text-left px-2 py-1.5 font-medium">Server</th>
             <th className="text-left px-2 py-1.5 font-medium w-40">Status</th>
             <th className="text-right px-2 py-1.5 font-medium w-14">Time</th>
-            {onDownloadJob && <th className="text-right px-2 py-1.5 font-medium w-28">Reports</th>}
+            {onDownloadJob && <th className="text-right px-2 py-1.5 font-medium w-44">Reports</th>}
             {(onCancelJob || onRetryJob) && <th className="w-14" />}
           </tr>
         </thead>
@@ -145,6 +146,17 @@ export function BatchQueueTable({ jobs, selectedJobId, onSelect, onCancelJob, ca
                           title={`Tool capabilities CSV for ${job.server_name}`}
                         >
                           Caps CSV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDownloadJob(job, 'json')
+                          }}
+                          className="px-1.5 py-0.5 text-blue-700 hover:bg-blue-50 rounded ml-1"
+                          title={`Raw inspection report JSON for ${job.server_name}`}
+                        >
+                          Raw JSON
                         </button>
                       </>
                     )}

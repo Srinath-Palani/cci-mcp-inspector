@@ -14,13 +14,13 @@ pip install -r requirements.txt
 2. Set up environment variables (create `.env` file in `MCP_Server_Inspector/` directory):
 ```bash
 cd ../MCP_Server_Inspector
-echo "OPENAI_API_KEY=your-openai-key-here" > .env
+echo "FIREWORKS_API_KEY=fw_your-fireworks-key-here" > .env
 cd ../api_bridge
 ```
 
 Or set the environment variable directly:
 ```bash
-export OPENAI_API_KEY=your-openai-key-here
+export FIREWORKS_API_KEY=fw_your-fireworks-key-here
 ```
 
 ## Running

@@ -132,8 +132,16 @@ def classify_error(
 
     # ── Message/status based classification ─────────────────────────────────
     if _status(status_code, 401) or "unauthorized" in msg_lower:
-        # Distinguish "OAuth required" (WWW-Authenticate advertises OAuth) from bad token
-        if "oauth" in msg_lower or "authorization_uri" in msg_lower or "no token" in msg_lower:
+        # "Token rejected" is decided by an explicit signal — the discovery agent
+        # says "token rejected" only when a credential was actually attached to the
+        # request. The old heuristic matched the word "oauth" in the message, which
+        # misfired both ways: a rejected OAuth token was reported as OAUTH_REQUIRED
+        # ("no valid OAuth token was provided"), telling the user to redo a flow
+        # they had already completed.
+        token_was_rejected = "token rejected" in msg_lower
+        if not token_was_rejected and (
+            "oauth" in msg_lower or "authorization_uri" in msg_lower or "no token" in msg_lower
+        ):
             return ErrorDetails(
                 error_type="OAUTH_REQUIRED",
                 title="OAuth authentication required",
@@ -144,6 +152,29 @@ def classify_error(
                 suggestions=[
                     ErrorSuggestion(text="Click 'Authenticate' to complete the OAuth flow through the Inspector backend (works even when the browser is blocked by CORS).", action="oauth_start"),
                     ErrorSuggestion(text="If you already have an access token, paste it into the Bearer Token field instead."),
+                ],
+                technical_detail=msg or None,
+                stage=stage,
+                status_code=401,
+            )
+        if token_was_rejected and ("oauth" in msg_lower or "authorization_uri" in msg_lower):
+            # A captured OAuth grant was rejected by the server — the fix is not
+            # "re-run the same flow" (a fresh identical grant is usually refused
+            # the same way). The common cause is a dynamically-registered client
+            # the resource server does not accept: pre-register an app instead.
+            return ErrorDetails(
+                error_type="OAUTH_TOKEN_REJECTED",
+                title="OAuth token rejected by the server (401)",
+                description=(
+                    "The inspection carried an OAuth access token from the completed "
+                    "sign-in, but the server refused it. This usually means the token's "
+                    "audience or issuer is not what the resource server expects — often "
+                    "because the client was registered dynamically and the server only "
+                    "trusts pre-registered apps."
+                ),
+                suggestions=[
+                    ErrorSuggestion(text="If this server offers pre-registered OAuth apps, enter its Client ID (and secret) next to the Authorize button and authorize again.", action="oauth_start"),
+                    ErrorSuggestion(text="If you have a personal access token or API key from the server's console, switch the auth dropdown to Bearer/API key and paste it instead."),
                 ],
                 technical_detail=msg or None,
                 stage=stage,

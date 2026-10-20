@@ -239,11 +239,34 @@ async def _discover_http_with_fetcher(
             t in error_detail for t in ("Unauthorized", "Forbidden")
         )
         if _is_auth_failure:
-            error_message = (
-                f"Authentication required (HTTP {best_status}): the server rejected the request. "
-                f"Configure a Bearer token or complete OAuth in the Inspector UI. "
-                f"[{stage}]: {error_detail}"
-            )
+            # Whether a credential was attached decides the wording: "no token was
+            # sent" and "the token you sent was rejected" need different fixes.
+            # Ask the auth config, not the header names — a custom X-* header that
+            # is not a credential (tenant id, tracing) must not count as one.
+            had_credential = bool(
+                connection_manager._build_auth_headers(server_config.get("authentication", {}))
+            ) if server_config.get("authentication") else False
+            if best_status == 401 and had_credential:
+                # "oauth" in the message is the classifier's cue that the rejected
+                # credential came from a completed OAuth flow (vs a pasted static
+                # token) — it produces the OAUTH_TOKEN_REJECTED guidance rather
+                # than the generic bad-token one.
+                is_oauth_grant = "oauth" in (server_config.get("authentication", {}).get("type") or "").lower()
+                lead = (
+                    "OAuth token rejected" if is_oauth_grant else "Authentication token rejected"
+                )
+                error_message = (
+                    f"{lead} (HTTP 401): a credential was sent, but the "
+                    f"server refused it. The token may be expired, revoked, malformed, or issued "
+                    f"for a different resource — re-authenticate or paste a fresh token. "
+                    f"[{stage}]: {error_detail}"
+                )
+            else:
+                error_message = (
+                    f"Authentication required (HTTP {best_status}): the server rejected the request. "
+                    f"Configure a Bearer token or complete OAuth in the Inspector UI. "
+                    f"[{stage}]: {error_detail}"
+                )
         elif budget_exhausted:
             error_message = (
                 f"MCP capability fetch timed out after {DISCOVERY_WALK_BUDGET_SECONDS:.0f}s "
