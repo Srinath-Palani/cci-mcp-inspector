@@ -566,6 +566,8 @@ class AttributeReportGenerator:
         md += f"- **Traffic name**: `{t_name or 'NA'}`" + (f" (source: {t_src})" if t_name and t_src else "") + "\n"
         if not t_name:
             md += "  - _(traffic name unconfirmed — no proxy source configured and no vendor/registry/handshake name found)_\n"
+        md += f"- **Handshake name**: `{sinfo.get('handshake_name') or 'NA'}`\n"
+        md += f"- **Handshake title**: `{sinfo.get('handshake_title') or 'NA'}`\n"
         md += "\n"
 
         # Distribution Type
@@ -726,6 +728,8 @@ class AttributeReportGenerator:
         csv += f"Server Info,Endpoint URL,{server_input.get('endpoint_url') or 'NA'}\n"
         csv += f"Server Info,GitHub Repository,{server_input.get('repository') or 'NA'}\n"
         csv += f"Server Info,Traffic name,{t_name if t_name else 'NA'}\n"
+        csv += f"Server Info,Handshake name,{sinfo.get('handshake_name') or 'NA'}\n"
+        csv += f"Server Info,Handshake title,{sinfo.get('handshake_title') or 'NA'}\n"
 
         # Distribution Type
         dist = self.attributes.get('distribution_type') or {}
@@ -893,6 +897,8 @@ class AttributeReportGenerator:
         output += f"{'':<35} {'Endpoint URL':<45} {(server_input.get('endpoint_url') or 'NA'):<10}\n"
         output += f"{'':<35} {'GitHub Repository':<45} {(server_input.get('repository') or 'NA'):<10}\n"
         output += f"{'':<35} {'Traffic name':<45} {t_name:<10}\n"
+        output += f"{'':<35} {'Handshake name':<45} {(sinfo.get('handshake_name') or 'NA'):<10}\n"
+        output += f"{'':<35} {'Handshake title':<45} {(sinfo.get('handshake_title') or 'NA'):<10}\n"
 
         # Distribution Type
         dist = self.attributes.get('distribution_type') or {}
@@ -1160,6 +1166,8 @@ class AttributeReportGenerator:
         writer.writerow(["Server Info", "Endpoint URL", server_input.get('endpoint_url') or "NA"])
         writer.writerow(["Server Info", "GitHub Repository", server_input.get('repository') or "NA"])
         writer.writerow(["Server Info", "Traffic name", sinfo.get('traffic_name') or "NA"])
+        writer.writerow(["Server Info", "Handshake name", sinfo.get('handshake_name') or "NA"])
+        writer.writerow(["Server Info", "Handshake title", sinfo.get('handshake_title') or "NA"])
 
         # Distribution Type
         dist = self.attributes.get('distribution_type') or {}

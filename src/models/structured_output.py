@@ -122,6 +122,14 @@ class ServerInfo(BaseModel):
         default=None,
         description="Which source produced traffic_name: proxy_map | proxy_header | server_json | registry | handshake",
     )
+    handshake_name: Optional[str] = Field(
+        default=None,
+        description="Server name from the live initialize handshake's serverInfo block; null when no handshake produced one",
+    )
+    handshake_title: Optional[str] = Field(
+        default=None,
+        description="Server title from the live initialize handshake's serverInfo block; null when the server didn't send one",
+    )
 
 
 class DistributionType(BaseModel):

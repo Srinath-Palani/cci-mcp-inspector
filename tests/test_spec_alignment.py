@@ -332,6 +332,45 @@ check("caps header has no rw_source",
       "rw_source" not in caps[0] and len(caps[0]) == 9, caps[0])
 
 
+print("tool names verbatim (spec: case-sensitive protocol identifiers):")
+# R144 regression — _strip_server_prefix used to drop a leading server-name
+# prefix (notion-search -> search), which breaks tools/call and policy lookups.
+# Tool names MUST now pass through both CSVs character-for-character.
+verbatim_tools = [
+    {"name": "notion-search", "description": "Search",
+     "inputSchema": {"type": "object", "properties": {}},
+     "annotations": {"readOnlyHint": True}},
+    # case-sensitivity trap: old code lowercased both sides and would strip
+    # the "data_" prefix here, corrupting the name to EXPORT_v2
+    {"name": "DATA_EXPORT_v2", "description": "Export",
+     "inputSchema": {"type": "object", "properties": {}},
+     "annotations": {"readOnlyHint": True}},
+]
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    # per-server CSV (server "Notion MCP" normalised to notion_ prefix before)
+    path = CapabilityCSVExporter(
+        {"tools_discovered": verbatim_tools}, {"name": "Notion MCP"}).save(d)
+    rows = list(csv.reader(open(path)))
+    # aggregated CSV (server "data" matched the DATA_ prefix case-insensitively before)
+    _write_aggregated_capabilities_csv(
+        [{"server_name": "data", "metadata": {"discovery_data":
+            {"tools_discovered": verbatim_tools}}}], d)
+    agg = list(csv.reader(open(d / "all_servers_capabilities.csv")))
+
+check("per-server CSV keeps prefixed name",
+      rows[1][0] == "notion-search", rows[1][0])
+check("per-server CSV keeps case-sensitive name",
+      rows[2][0] == "DATA_EXPORT_v2", rows[2][0])
+check("aggregated CSV keeps prefixed name",
+      agg[1][1] == "notion-search", agg[1])
+check("aggregated CSV keeps case-sensitive name",
+      agg[2][1] == "DATA_EXPORT_v2", agg[2])
+check("no _strip_server_prefix symbol remains",
+      not hasattr(__import__("src.utility.capability_csv_exporter",
+                             fromlist=["x"]), "_strip_server_prefix"))
+
+
 print("batch per-server download route:")
 # The API's loopback guard treats TestClient's host ("testclient") as non-local,
 # so set a token before importing the app and send it as a bearer on each call.

@@ -288,7 +288,6 @@ def _write_aggregated_capabilities_csv(reports: list, output_dir) -> None:
     from src.utility.capability_csv_exporter import (
         _compact_json,
         _format_parameters,
-        _strip_server_prefix,
     )
     from src.utility.tool_operation_classifier import classify_tool_actions
 
@@ -304,7 +303,9 @@ def _write_aggregated_capabilities_csv(reports: list, output_dir) -> None:
             c = classify_tool_actions(tool)
             rows.append([
                 sname,
-                _strip_server_prefix(tool.get("name") or "(unnamed)", sname),
+                # Verbatim tool name from tools/list — protocol identifier,
+                # case-sensitive, required by tools/call. Never strip/normalise.
+                tool.get("name") or "(unnamed)",
                 (tool.get("description") or "NA").replace("\n", " "),
                 _format_parameters(tool.get("inputSchema")),
                 _compact_json(tool.get("inputSchema")),

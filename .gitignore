@@ -34,3 +34,9 @@ reports/
 
 # Unused starter template (nested git repo, real UI is custom-inspector/)
 api_bridge/my-app/
+
+# Credentials and batch run outputs
+local_tokens.env
+*_client_id.txt
+blue_list_*
+wellknown_mcp_server_info_names.csv

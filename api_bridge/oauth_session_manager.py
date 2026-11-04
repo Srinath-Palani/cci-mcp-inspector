@@ -293,7 +293,14 @@ class OAuthSessionManager:
         state = secrets.token_urlsafe(24)
         session_id = secrets.token_urlsafe(16)
 
-        effective_scopes = scopes or metadata.get("scopes_supported") or None
+        # Only request scopes the caller explicitly chose — never blanket-request
+        # the AS's full scopes_supported list. Large ASes (Google among them)
+        # publish every API scope they host, including restricted ones, and
+        # reject the whole authorize request with invalid_scope before the
+        # login page ever renders. Omitting the scope parameter is
+        # spec-compliant (OAuth 2.1 makes it optional) and lets the AS apply
+        # its own default grant instead.
+        effective_scopes = scopes or None
 
         params = {
             "client_id": client_id,

@@ -29,6 +29,22 @@ def build_final_report(
     connection_type = discovery_result.get("connection_type", "unknown")
     capabilities_dict = discovery_result.get("capabilities", {})
 
+    # Handshake identity — the server's own serverInfo block from the live
+    # initialize handshake (name + version + title). Kept raw so the report
+    # carries what the server actually said about itself, independent of the
+    # config-supplied server_name above.
+    handshake_identity = ((discovery_result.get("server_info") or {}).get("server_info") or {})
+    handshake_name = handshake_identity.get("name")
+    handshake_title = handshake_identity.get("title")
+    handshake_version = handshake_identity.get("version")
+    # self_reported_names (skill v3.7.0 shape): the server's self-declared
+    # identity, title preferred over name, empty when the handshake
+    # produced neither.
+    self_reported_names = (
+        [handshake_title] if handshake_title
+        else ([handshake_name] if handshake_name else [])
+    )
+
     tools_analyzed = analysis_result.get("tools_analyzed", [])
     resources_analyzed = analysis_result.get("resources_analyzed", [])
     prompts_analyzed = analysis_result.get("prompts_analyzed", [])
@@ -55,6 +71,16 @@ def build_final_report(
         # Transport status — whether the server still relies on deprecated
         # HTTP/SSE (/sse) or has moved to Streamable HTTP (/mcp).
         "transport_info": discovery_result.get("transport_info"),
+        # Handshake identity — serverInfo as the server self-reported it
+        # (name/version/title; title null when the server didn't send one).
+        "server_info": {
+            "name": handshake_name,
+            "version": handshake_version,
+            "title": handshake_title,
+        },
+        # Derived self-declared identity (title preferred, name fallback,
+        # empty when neither) — mcp-researcher-skill v3.7.0 shape.
+        "self_reported_names": self_reported_names,
         "discovery_data": {
             "tools_discovered": discovery_result.get("tools_discovered", []),
             "resources_discovered": discovery_result.get("resources_discovered", []),
@@ -66,7 +92,7 @@ def build_final_report(
 
     report = MCPServerInspectionReport(
         server_name=server_name,
-        server_version=None,
+        server_version=handshake_version,
         connection_type=connection_type,
         discovery_timestamp=utils.get_timestamp(),
         server_attributes=server_attributes,

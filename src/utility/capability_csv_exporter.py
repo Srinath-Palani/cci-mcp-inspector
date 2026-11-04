@@ -22,7 +22,6 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools
 
 import csv
 import json
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -59,28 +58,6 @@ def _compact_json(schema: Optional[Dict[str, Any]]) -> str:
     return json.dumps(schema, separators=(",", ":"), ensure_ascii=False)
 
 
-def _strip_server_prefix(tool_name: str, server_name: str) -> str:
-    """
-    Drop a redundant server-name prefix from a tool name: ``tavily_search``
-    for the server "tavily" reports as ``search``. Servers that prefix every
-    tool with their own name make the column noisier without adding
-    information — the server is already identified by the file/download.
-
-    Only an exact ``<server>_`` prefix is stripped (case-insensitive, with
-    non-alphanumerics in the server name normalised to ``_``), so a tool like
-    ``research`` on the server "tavily_researcher" or ``search_images`` on
-    "tavily" keeps its name.
-    """
-    if not tool_name or not server_name:
-        return tool_name
-    prefix = re.sub(r"[^a-z0-9]+", "_", server_name.strip().lower()).strip("_")
-    name = tool_name.strip()
-    normalised = re.sub(r"[^a-z0-9]+", "_", name.lower())
-    if prefix and normalised.startswith(prefix + "_"):
-        return name[len(prefix) + 1:]
-    return name
-
-
 # ── main exporter ───────────────────────────────────────────────────────────────
 
 class CapabilityCSVExporter:
@@ -112,9 +89,10 @@ class CapabilityCSVExporter:
         for tool in self.discovery.get("tools_discovered") or []:
             classification = classify_tool_actions(tool)
             rows.append({
-                "tool_name": _strip_server_prefix(
-                    tool.get("name", ""), self.config.get("name", "")
-                ),
+                # Tool name is the protocol identifier the server declared in
+                # tools/list — emit it verbatim (spec: case-sensitive, exact
+                # string required by tools/call). Never strip/normalise.
+                "tool_name": tool.get("name", ""),
                 "description": tool.get("description") or "NA",
                 "parameters": _format_parameters(tool.get("inputSchema")),
                 "input_schema": _compact_json(tool.get("inputSchema")),

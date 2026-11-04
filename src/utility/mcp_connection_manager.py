@@ -575,7 +575,8 @@ class MCPConnectionManager:
                 if hasattr(init_result, 'serverInfo') and init_result.serverInfo:
                     server_info["server_info"] = {
                         "name": init_result.serverInfo.name,
-                        "version": getattr(init_result.serverInfo, 'version', None)
+                        "version": getattr(init_result.serverInfo, 'version', None),
+                        "title": getattr(init_result.serverInfo, 'title', None),
                     }
                 if hasattr(init_result, 'capabilities'):
                     server_info["server_capabilities"] = str(init_result.capabilities)

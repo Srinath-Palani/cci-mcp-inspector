@@ -116,12 +116,23 @@ export async function runOAuthProxyFlow(
       throw new Error(status.error_message || 'OAuth flow failed')
     }
     if (popup.closed) {
-      // Closing the window can race the redirect, so give the callback a moment
-      // before deciding the user gave up.
-      await new Promise((r) => setTimeout(r, 2000))
-      const final = await fetchJson(`${API_BASE_URL}/api/oauth/status/${start.session_id}`).catch(() => null)
-      if (final?.status === 'complete' && final.token) {
-        return final.token
+      // Closing the window can race the redirect — the user approves, the AS
+      // redirects to the backend callback, and the popup closes (either by the
+      // user or by the browser after navigation) while the backend is still
+      // exchanging the code for tokens. Give the backend a grace window of
+      // several poll cycles instead of failing on the first "closed" sighting.
+      const graceDeadline = Date.now() + 15_000
+      while (Date.now() < graceDeadline) {
+        await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
+        const statusRes = await fetch(`${API_BASE_URL}/api/oauth/status/${start.session_id}`).catch(() => null)
+        if (!statusRes?.ok) continue
+        const status = await statusRes.json().catch(() => null)
+        if (status?.status === 'complete' && status.token) {
+          return status.token
+        }
+        if (status?.status === 'error') {
+          throw new Error(status.error_message || 'OAuth flow failed')
+        }
       }
       throw new Error('Authorization window was closed before completing.')
     }

@@ -88,14 +88,21 @@ async def extract_server_attributes(
     # registry → live handshake). None when no real source supplied one.
     from src.utility.traffic_name import resolve_traffic_name
     from src.models.structured_output import ServerInfo
-    handshake_name = ((discovery_data.get("server_info") or {}).get("server_info") or {}).get("name")
+    handshake_identity = ((discovery_data.get("server_info") or {}).get("server_info") or {})
+    handshake_name = handshake_identity.get("name")
+    handshake_title = handshake_identity.get("title")
     traffic_name, traffic_source = await resolve_traffic_name(
         endpoint_url=server_config.get("endpoint_url") or server_config.get("url"),
         repository=server_config.get("repository"),
         handshake_server_name=handshake_name or discovery_data.get("server_name"),
         proxy_url=server_config.get("proxy_url"),
     )
-    server_info = ServerInfo(traffic_name=traffic_name, traffic_name_source=traffic_source)
+    server_info = ServerInfo(
+        traffic_name=traffic_name,
+        traffic_name_source=traffic_source,
+        handshake_name=handshake_name,
+        handshake_title=handshake_title,
+    )
 
     attributes = MCPServerAttributes(
         server_info=server_info,
