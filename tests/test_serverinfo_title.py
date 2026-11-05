@@ -127,9 +127,50 @@ def test_stdio_parse_keeps_title():
     check("stdio parse title None when server sends none", "title" in parsed and parsed["title"] is None)
 
 
+# ---------------------------------------------------------------
+# attribute report generator — Name row uses server-declared identity
+# ---------------------------------------------------------------
+
+def test_report_generator_name_row():
+    print("attribute_report_generator: Name row = serverInfo title/name, not config label")
+
+    from src.utility.attribute_report_generator import AttributeReportGenerator
+
+    def _report(handshake_name, handshake_title):
+        return {
+            "server_name": "config-label",
+            "server_attributes": {
+                "server_info": {
+                    "handshake_name": handshake_name,
+                    "handshake_title": handshake_title,
+                    "traffic_name": "com.example/mcp",
+                },
+            },
+            "metadata": {"server_input": {"endpoint_url": "https://example.com/mcp"}},
+        }
+
+    # title present -> title wins over name and config label
+    gen = AttributeReportGenerator(_report("better-auth", "Better Auth MCP"))
+    md = gen.generate_markdown_checklist()
+    csv_text = gen.generate_attributes_csv()
+    check("MD Name = handshake title", "**Name**: Better Auth MCP" in md)
+    check("CSV Name = handshake title", "Better Auth MCP" in csv_text and "Server Info,Name,Better Auth MCP" in csv_text.replace('"', ''))
+
+    # no title -> name
+    gen = AttributeReportGenerator(_report("better-auth", None))
+    md = gen.generate_markdown_checklist()
+    check("MD Name falls back to handshake name", "**Name**: better-auth" in md)
+
+    # neither -> config label fallback
+    gen = AttributeReportGenerator(_report(None, None))
+    md = gen.generate_markdown_checklist()
+    check("MD Name falls back to config label", "**Name**: config-label" in md)
+
+
 def run_all():
     test_report_builder_title_name()
     test_stdio_parse_keeps_title()
+    test_report_generator_name_row()
     print(f"\n{'='*60}")
     if fail == 0:
         print(f"ALL PASSED ({ok} checks)")
