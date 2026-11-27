@@ -13,7 +13,7 @@ export function useServerName(serverUrl: string): string {
       return parts.length > 1 ? parts[0] : hostname
     } catch {
       // If URL parsing fails, try to extract from string
-      const match = serverUrl.match(/https?:\/\/(?:www\.)?([^\/]+)/)
+      const match = serverUrl.match(/https?:\/\/(?:www\.)?([^/]+)/)
       if (match) {
         const hostname = match[1]
         const parts = hostname.split('.')

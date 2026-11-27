@@ -1,5 +1,5 @@
 interface ServerAttributesProps {
-  attributes: any
+  attributes: Record<string, unknown>
 }
 
 export function ServerAttributes({ attributes }: ServerAttributesProps) {
@@ -7,7 +7,7 @@ export function ServerAttributes({ attributes }: ServerAttributesProps) {
     return null
   }
 
-  const formatAttributeValue = (value: any): string => {
+  const formatAttributeValue = (value: unknown): string => {
     if (typeof value === 'boolean') {
       return value ? 'Yes' : 'No'
     }
@@ -17,8 +17,8 @@ export function ServerAttributes({ attributes }: ServerAttributesProps) {
     if (typeof value === 'object' && value !== null) {
       // For nested objects, find the true values
       const trueKeys = Object.entries(value)
-        .filter(([_, v]) => v === true)
-        .map(([k, _]) => k)
+        .filter(([, v]) => v === true)
+        .map(([k]) => k)
       
       if (trueKeys.length > 0) {
         return trueKeys.join(', ')

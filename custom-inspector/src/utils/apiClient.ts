@@ -3,7 +3,7 @@
  * Handles communication with the backend inspection service
  */
 
-const API_BASE_URL = 'http://localhost:8000'
+const API_BASE_URL = 'http://127.0.0.1:8000'
 
 /**
  * fetch() rejects with TypeError("Failed to fetch") whenever the request never
@@ -125,18 +125,18 @@ export interface InspectResponse {
     server_name: string
     connection_type: string
     discovery_timestamp: string
-    server_attributes: any
-    capabilities: any
-    tools: any[]
-    resources: any[]
-    prompts: any[]
-    analysis: any
+    server_attributes: Record<string, unknown>
+    capabilities: Record<string, unknown>
+    tools: Array<Record<string, unknown>>
+    resources: Array<Record<string, unknown>>
+    prompts: Array<Record<string, unknown>>
+    analysis: Record<string, unknown>
     statistics: {
       total_tools: number
       total_resources: number
       total_prompts: number
     }
-    metadata: any
+     metadata: Record<string, unknown>
   }
   error?: string
   error_details?: ApiErrorDetails
@@ -161,7 +161,7 @@ export async function checkApiHealth(): Promise<boolean> {
       },
     })
     return response.ok
-  } catch (error) {
+  } catch {
     return false
   }
 }
@@ -936,7 +936,7 @@ function generateHtmlReport(data: InspectResponse['report_data']): string {
 
   if (data.tools && data.tools.length > 0) {
     html += `  <h2>Tools</h2>\n`
-    data.tools.forEach((tool: any) => {
+    data.tools.forEach((tool: { name?: string; description?: string; inputSchema?: unknown }) => {
       html += `    <h3>${tool.name || 'Unknown Tool'}</h3>\n`
       if (tool.description) html += `    <p>${tool.description}</p>\n`
       if (tool.inputSchema) {
@@ -948,7 +948,7 @@ function generateHtmlReport(data: InspectResponse['report_data']): string {
 
   if (data.resources && data.resources.length > 0) {
     html += `  <h2>Resources</h2>\n`
-    data.resources.forEach((resource: any) => {
+    data.resources.forEach((resource: { name?: string; description?: string; uri?: string }) => {
       html += `    <h3>${resource.name || 'Unknown Resource'}</h3>\n`
       if (resource.description) html += `    <p>${resource.description}</p>\n`
       if (resource.uri) html += `    <p><strong>URI:</strong> ${resource.uri}</p>\n`
@@ -957,7 +957,7 @@ function generateHtmlReport(data: InspectResponse['report_data']): string {
 
   if (data.prompts && data.prompts.length > 0) {
     html += `  <h2>Prompts</h2>\n`
-    data.prompts.forEach((prompt: any) => {
+    data.prompts.forEach((prompt: { name?: string; description?: string }) => {
       html += `    <h3>${prompt.name || 'Unknown Prompt'}</h3>\n`
       if (prompt.description) html += `    <p>${prompt.description}</p>\n`
     })

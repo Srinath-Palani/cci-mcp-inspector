@@ -553,15 +553,13 @@ class AttributeReportGenerator:
         md += f"**Inspection Date**: {self.report.get('discovery_timestamp', 'N/A')}\n\n"
         md += "---\n\n"
         
-        # Server info — above Distribution Type. Name is the server's
-        # self-declared identity from the initialize handshake (title first,
-        # then serverInfo.name); the config-supplied name is the fallback only
-        # when the handshake produced neither.
+        # Server info — above Distribution Type. Name is the user-supplied
+        # (input) server name, unchanged. Handshake name/title rows below carry
+        # the server's serverInfo response verbatim.
         sinfo = self.attributes.get('server_info') or {}
         server_input = (self.report.get('metadata') or {}).get('server_input') or {}
         md += "## Server Info\n\n"
-        declared_name = sinfo.get('handshake_title') or sinfo.get('handshake_name') or self.server_name
-        md += f"- **Name**: {declared_name}\n"
+        md += f"- **Name**: {self.server_name}\n"
         md += f"- **Endpoint URL**: {server_input.get('endpoint_url') or 'N/A'}\n"
         md += f"- **GitHub Repository**: {server_input.get('repository') or 'N/A'}\n"
         md += f"- **Handshake name**: `{sinfo.get('handshake_name') or 'NA'}`\n"
@@ -717,14 +715,12 @@ class AttributeReportGenerator:
         
         csv = "Category,Attribute,Status\n"
 
-        # Server info — above Distribution Type. Name is the server's
-        # self-declared identity from the initialize handshake (title first,
-        # then serverInfo.name); the config-supplied name is the fallback only
-        # when the handshake produced neither.
+        # Server info — above Distribution Type. Name is the user-supplied
+        # (input) server name, unchanged. Handshake name/title rows below carry
+        # the server's serverInfo response verbatim.
         sinfo = self.attributes.get('server_info') or {}
         server_input = (self.report.get('metadata') or {}).get('server_input') or {}
-        declared_name = sinfo.get('handshake_title') or sinfo.get('handshake_name') or self.server_name
-        csv += f"Server Info,Name,{declared_name}\n"
+        csv += f"Server Info,Name,{self.server_name}\n"
         csv += f"Server Info,Endpoint URL,{server_input.get('endpoint_url') or 'NA'}\n"
         csv += f"Server Info,GitHub Repository,{server_input.get('repository') or 'NA'}\n"
         csv += f"Server Info,Handshake name,{sinfo.get('handshake_name') or 'NA'}\n"
@@ -887,14 +883,12 @@ class AttributeReportGenerator:
         output += f"{'Category':<35} {'Attribute':<45} {'Status':<10}\n"
         output += "-"*80 + "\n"
 
-        # Server info — above Distribution Type. Name is the server's
-        # self-declared identity from the initialize handshake (title first,
-        # then serverInfo.name); the config-supplied name is the fallback only
-        # when the handshake produced neither.
+        # Server info — above Distribution Type. Name is the user-supplied
+        # (input) server name, unchanged. Handshake name/title rows below carry
+        # the server's serverInfo response verbatim.
         sinfo = self.attributes.get('server_info') or {}
         server_input = (self.report.get('metadata') or {}).get('server_input') or {}
-        declared_name = sinfo.get('handshake_title') or sinfo.get('handshake_name') or self.server_name
-        output += f"{'Server Info':<35} {'Name':<45} {declared_name:<10}\n"
+        output += f"{'Server Info':<35} {'Name':<45} {self.server_name:<10}\n"
         output += f"{'':<35} {'Endpoint URL':<45} {(server_input.get('endpoint_url') or 'NA'):<10}\n"
         output += f"{'':<35} {'GitHub Repository':<45} {(server_input.get('repository') or 'NA'):<10}\n"
         output += f"{'':<35} {'Handshake name':<45} {(sinfo.get('handshake_name') or 'NA'):<10}\n"
@@ -1158,14 +1152,12 @@ class AttributeReportGenerator:
         def row(category: str, attribute: str, flag) -> None:
             writer.writerow([category, attribute, yn(flag)])
 
-        # Server Info — above Distribution Type. Name is the server's
-        # self-declared identity from the initialize handshake (title first,
-        # then serverInfo.name); the config-supplied name is the fallback only
-        # when the handshake produced neither.
+        # Server Info — above Distribution Type. Name is the user-supplied
+        # (input) server name, unchanged. Handshake name/title rows below carry
+        # the server's serverInfo response verbatim.
         sinfo = self.attributes.get('server_info') or {}
         server_input = (self.report.get('metadata') or {}).get('server_input') or {}
-        declared_name = sinfo.get('handshake_title') or sinfo.get('handshake_name') or self.server_name
-        writer.writerow(["Server Info", "Name", declared_name])
+        writer.writerow(["Server Info", "Name", self.server_name])
         writer.writerow(["Server Info", "Endpoint URL", server_input.get('endpoint_url') or "NA"])
         writer.writerow(["Server Info", "GitHub Repository", server_input.get('repository') or "NA"])
         writer.writerow(["Server Info", "Handshake name", sinfo.get('handshake_name') or "NA"])

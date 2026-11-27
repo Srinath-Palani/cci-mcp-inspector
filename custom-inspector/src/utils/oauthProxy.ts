@@ -15,7 +15,7 @@
  * backend callback → poll status until the token appears.
  */
 
-const API_BASE_URL = 'http://localhost:8000'
+const API_BASE_URL = 'http://127.0.0.1:8000'
 
 export interface OAuthProxyToken {
   access_token: string
@@ -47,7 +47,7 @@ const FLOW_TIMEOUT_MS = 10 * 60_000
  * that into a message that names the actual cause so the row does not just
  * say "Failed to fetch" with no indication that the API bridge is not running.
  */
-async function fetchJson(url: string, init?: RequestInit): Promise<Record<string, any> | null> {
+async function fetchJson(url: string, init?: RequestInit): Promise<Record<string, unknown> | null> {
   let response: Response
   try {
     response = await fetch(url, init)
@@ -94,7 +94,7 @@ export async function runOAuthProxyFlow(
   const deadline = Date.now() + FLOW_TIMEOUT_MS
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
-    let status: Record<string, any> | null = null
+    let status: Record<string, unknown> | null = null
     try {
       const statusRes = await fetch(`${API_BASE_URL}/api/oauth/status/${start.session_id}`)
       if (!statusRes.ok) continue

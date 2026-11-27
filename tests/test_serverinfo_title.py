@@ -132,7 +132,7 @@ def test_stdio_parse_keeps_title():
 # ---------------------------------------------------------------
 
 def test_report_generator_name_row():
-    print("attribute_report_generator: Name row = serverInfo title/name, not config label")
+    print("attribute_report_generator: Name row = user-supplied input name (unchanged)")
 
     from src.utility.attribute_report_generator import AttributeReportGenerator
 
@@ -143,28 +143,26 @@ def test_report_generator_name_row():
                 "server_info": {
                     "handshake_name": handshake_name,
                     "handshake_title": handshake_title,
-                    "traffic_name": "com.example/mcp",
                 },
             },
             "metadata": {"server_input": {"endpoint_url": "https://example.com/mcp"}},
         }
 
-    # title present -> title wins over name and config label
+    # Name row is always the user-supplied input name, regardless of handshake
     gen = AttributeReportGenerator(_report("better-auth", "Better Auth MCP"))
     md = gen.generate_markdown_checklist()
     csv_text = gen.generate_attributes_csv()
-    check("MD Name = handshake title", "**Name**: Better Auth MCP" in md)
-    check("CSV Name = handshake title", "Better Auth MCP" in csv_text and "Server Info,Name,Better Auth MCP" in csv_text.replace('"', ''))
+    check("MD Name = input name (not handshake title)", "**Name**: config-label" in md)
+    check("CSV Name = input name", "Server Info,Name,config-label" in csv_text.replace('"', ''))
+    check("Handshake name row carries server response verbatim",
+          "Handshake name" in csv_text and "better-auth" in csv_text)
+    check("Handshake title row carries server response verbatim",
+          "Handshake title" in csv_text and "Better Auth MCP" in csv_text)
 
-    # no title -> name
+    # no title -> Name still the input name; title row is NA
     gen = AttributeReportGenerator(_report("better-auth", None))
     md = gen.generate_markdown_checklist()
-    check("MD Name falls back to handshake name", "**Name**: better-auth" in md)
-
-    # neither -> config label fallback
-    gen = AttributeReportGenerator(_report(None, None))
-    md = gen.generate_markdown_checklist()
-    check("MD Name falls back to config label", "**Name**: config-label" in md)
+    check("MD Name = input name when no title", "**Name**: config-label" in md)
 
 
 def run_all():

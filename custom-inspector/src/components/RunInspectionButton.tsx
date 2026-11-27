@@ -17,7 +17,7 @@ export function RunInspectionButton({ isRunning, apiAvailable, onRun, isDisabled
       </button>
       {apiAvailable === false && (
         <span className="text-xs text-red-600">
-          API unavailable - make sure backend is running on localhost:8000
+          API unavailable - make sure backend is running on 127.0.0.1:8000
         </span>
       )}
     </div>

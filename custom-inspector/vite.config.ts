@@ -16,7 +16,7 @@ export default defineConfig({
       // as long as the server has nothing to send, and the default timeouts would
       // kill a healthy long-lived session mid-connection.
       '/mcp-proxy': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
         timeout: 0,
         proxyTimeout: 0,

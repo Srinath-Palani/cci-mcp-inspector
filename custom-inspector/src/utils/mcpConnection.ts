@@ -83,11 +83,11 @@ export interface McpConnectionState {
   log: UseMcpResult['log']
   authUrl: string | undefined
   actualTransportType?: 'http' | 'sse' // The actual transport type that succeeded (when transportType was 'auto')
-  callTool: (name: string, args?: Record<string, unknown>) => Promise<any>
+  callTool: (name: string, args?: Record<string, unknown>) => Promise<unknown>
   listResources: () => Promise<void>
-  readResource: (uri: string) => Promise<{ contents: Array<any> }>
+  readResource: (uri: string) => Promise<{ contents: Array<Record<string, unknown>> }>
   listPrompts: () => Promise<void>
-  getPrompt: (name: string, args?: Record<string, string>) => Promise<{ messages: Array<any> }>
+  getPrompt: (name: string, args?: Record<string, string>) => Promise<{ messages: Array<Record<string, unknown>> }>
   retry: () => void
   disconnect: () => void
   authenticate: () => void
